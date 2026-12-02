@@ -1,0 +1,72 @@
+
+name: SATISH AI APK Builder
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create SATISH AI README
+        run: |
+          cat > README.md <<'EOF'
+          # SATISH AI 🚀
+
+          Your Personal AI Assistant.
+
+          ## Features
+          - Modern Android App
+          - Smart AI Assistant Project
+          - APK Build Support
+
+          ## Build
+          Download APK from GitHub Actions Artifacts.
+
+          Made with ❤️ by SATISH AI
+          EOF
+
+      - name: Build Android APK
+        run: |
+          if [ ! -f gradlew ]; then
+            echo "Android project files and Gradle wrapper are required."
+            exit 1
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload SATISH AI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SATISH-AI-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Save README
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Add SATISH AI description" || true
+          git push
