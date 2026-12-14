@@ -1,0 +1,1106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified Super Admin Owner: Satish Kukreti (email MUST be verified by Google)
+    function isVerifiedOwner() {
+      return isSignedIn() &&
+             request.auth.token.email is string &&
+             request.auth.token.email == 'kukretisatish8@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function adminRoleDocExists() {
+      return exists(/databases/$(database)/documents/admin_roles/$(request.auth.uid));
+    }
+
+    function adminRoleData() {
+      return get(/databases/$(database)/documents/admin_roles/$(request.auth.uid)).data;
+    }
+
+    function isAnyAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             adminRoleDocExists() &&
+             adminRoleData().active == true;
+    }
+
+    function hasAdminRole(allowedRoles) {
+      return isAnyAdmin() && adminRoleData().role in allowedRoles;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in ['BUSINESS', 'PERSONAL'];
+    }
+
+    // --- Existing User Workspace Validators ---
+
+    function isValidInvoice(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+             data.status is string && data.status in ['PENDING', 'PAID', 'OVERDUE'] &&
+             isValidCategory(data.category) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBooking(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 200 &&
+             data.scheduledTime is string && data.scheduledTime.size() >= 1 && data.scheduledTime.size() <= 80 &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+             data.trackingStage is string && data.trackingStage in ['BOOKED', 'IN_PROGRESS', 'READY', 'COMPLETED'] &&
+             isValidCategory(data.category) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomer(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.tag is string && data.tag in ['VIP', 'REGULAR', 'PERSONAL'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.content is string && data.content.size() <= 5000 &&
+             isValidCategory(data.category) &&
+             data.pinned is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Super Admin Control Panel Validators ---
+
+    function isValidPlatformControls(data) {
+      return data.kukRideEnabled is bool &&
+             data.kukShopEnabled is bool &&
+             data.newBookingsEnabled is bool &&
+             data.checkoutPaused is bool &&
+             data.maintenanceMode is bool &&
+             data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300 &&
+             data.rideCommissionPercent is number && data.rideCommissionPercent >= 0 && data.rideCommissionPercent <= 50 &&
+             data.shopCommissionPercent is number && data.shopCommissionPercent >= 0 && data.shopCommissionPercent <= 40 &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 120 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOwnerSecurity(data) {
+      return data.ownerEmail is string && data.ownerEmail == 'kukretisatish8@gmail.com' &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.pinHash is string && data.pinHash.size() <= 200 &&
+             data.pinSalt is string && data.pinSalt.size() <= 100 &&
+             data.totpEnabled is bool &&
+             data.totpSecretBase32 is string && data.totpSecretBase32.size() <= 128 &&
+             data.recoveryCodeHashes is list && data.recoveryCodeHashes.size() <= 16 &&
+             (data.recoveryCodeHashes.size() == 0 || data.recoveryCodeHashes[0] is string) &&
+             data.trustedDeviceIds is list && data.trustedDeviceIds.size() <= 20 &&
+             (data.trustedDeviceIds.size() == 0 || data.trustedDeviceIds[0] is string) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRole(data, uid) {
+      return data.targetUid is string && data.targetUid == uid &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role is string && data.role in ['OWNER', 'OPS_ADMIN', 'FINANCE_REVIEWER', 'SUPPORT_MODERATOR'] &&
+             data.active is bool &&
+             data.grantedByEmail is string && data.grantedByEmail.size() >= 3 && data.grantedByEmail.size() <= 120 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminSession(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 120 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 40 &&
+             data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+             data.trustedDevice is bool &&
+             data.status is string && data.status in ['ACTIVE', 'REVOKED', 'EXPIRED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.lastActiveAt);
+    }
+
+    function isValidLoginAlert(data) {
+      return data.actorUid is string && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() <= 120 &&
+             data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+             data.outcome is string && data.outcome in ['SUCCESS', 'BLOCKED_UNAUTHORIZED', 'FAILED_2FA', 'RECOVERY_USED', 'SIGNED_OUT'] &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 120 &&
+             data.actorRole is string && data.actorRole.size() >= 1 && data.actorRole.size() <= 40 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+             data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 60 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPaymentLedger(data) {
+      return data.platform is string && data.platform in ['KUK_RIDE', 'KUK_SHOP', 'SATISH_AI'] &&
+             data.orderOrBookingId is string && data.orderOrBookingId.size() >= 1 && data.orderOrBookingId.size() <= 128 &&
+             data.customerPhoneMasked is string && data.customerPhoneMasked.size() <= 40 &&
+             data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 100000000 &&
+             data.commissionInr is number && data.commissionInr >= 0 && data.commissionInr <= 100000000 &&
+             data.netInr is number && data.netInr >= 0 && data.netInr <= 100000000 &&
+             data.paymentStatus is string && data.paymentStatus.size() >= 1 && data.paymentStatus.size() <= 80 &&
+             data.flaggedSuspicious is bool &&
+             data.disputeStatus is string && data.disputeStatus in ['NONE', 'UNDER_REVIEW', 'REFUND_APPROVED', 'DISPUTE_CLEARED', 'FLAGGED_FRAUD'] &&
+             data.disputeNote is string && data.disputeNote.size() <= 400 &&
+             data.verifiedImmutable is bool &&
+             data.recordedByUid is string && data.recordedByUid.size() >= 1 && data.recordedByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceArea(data) {
+      return data.cityOrTown is string && data.cityOrTown.size() >= 1 && data.cityOrTown.size() <= 120 &&
+             data.district is string && data.district.size() <= 120 &&
+             data.state is string && data.state.size() >= 1 && data.state.size() <= 100 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.radiusKm is number && data.radiusKm >= 1 && data.radiusKm <= 500 &&
+             data.kukRideActive is bool &&
+             data.kukShopActive is bool &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserSuspension(data) {
+      return data.entityType is string && data.entityType in ['CUSTOMER', 'DRIVER', 'SHOPKEEPER'] &&
+             data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.phoneMasked is string && data.phoneMasked.size() <= 40 &&
+             data.suspended is bool &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300 &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 120 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlatformBackup(data) {
+      return data.trigger is string && data.trigger in ['AUTO_SCHEDULED', 'MANUAL', 'PRE_RESTORE_SAFETY'] &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdByEmail is string && data.createdByEmail.size() >= 3 && data.createdByEmail.size() <= 120 &&
+             data.sha256Checksum is string && data.sha256Checksum.size() >= 16 && data.sha256Checksum.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.payloadSizeBytes is int && data.payloadSizeBytes >= 0 && data.payloadSizeBytes <= 900000 &&
+             data.snapshotPayload is string && data.snapshotPayload.size() >= 1 && data.snapshotPayload.size() <= 900000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAiChatSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.toolType is string && data.toolType.size() >= 1 && data.toolType.size() <= 60 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 80 &&
+             data.messagesJson is string && data.messagesJson.size() >= 2 && data.messagesJson.size() <= 200000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRemoteAppConfig(data) {
+      return data.customAppName is string && data.customAppName.size() >= 1 && data.customAppName.size() <= 40 &&
+             data.customTagline is string && data.customTagline.size() <= 140 &&
+             data.aiChatEnabled is bool &&
+             data.voiceEnabled is bool &&
+             data.imageUploadEnabled is bool &&
+             data.documentReaderEnabled is bool &&
+             data.webSearchEnabled is bool &&
+             data.imageGenEnabled is bool &&
+             data.mapsEnabled is bool &&
+             data.adsEnabled is bool &&
+             data.adBannerLabel is string && data.adBannerLabel.size() <= 160 &&
+             data.defaultAiModel is string && data.defaultAiModel in ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-argon'] &&
+             data.allowDeepModelForFreeUsers is bool &&
+             data.dailyAiQuotaPerDevice is int && data.dailyAiQuotaPerDevice >= 1 && data.dailyAiQuotaPerDevice <= 5000 &&
+             data.apiStatusMessage is string && data.apiStatusMessage.size() <= 200 &&
+             data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 999999 &&
+             data.latestVersionName is string && data.latestVersionName.size() >= 1 && data.latestVersionName.size() <= 30 &&
+             data.minSupportedVersionCode is int && data.minSupportedVersionCode >= 1 && data.minSupportedVersionCode <= 999999 &&
+             data.apkDownloadUrl is string && data.apkDownloadUrl.size() <= 400 &&
+             data.releaseNotes is string && data.releaseNotes.size() <= 600 &&
+             data.forceUpdate is bool &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 120 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppReport(data) {
+      return data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+             data.reporterEmail is string && data.reporterEmail.size() <= 120 &&
+             data.reportType is string && data.reportType in ['CRASH', 'BUG', 'FEEDBACK'] &&
+             data.appVersionCode is int && data.appVersionCode >= 1 && data.appVersionCode <= 999999 &&
+             data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 120 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.stackTracePreview is string && data.stackTracePreview.size() <= 8000 &&
+             data.status is string && data.status in ['OPEN', 'RESOLVED'] &&
+             data.adminNote is string && data.adminNote.size() <= 400 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Existing User Workspace Rules ---
+
+    match /users/{userId} {
+
+      match /invoices/{invoiceId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(invoiceId);
+        allow create: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         incoming().keys().hasAll(['userId', 'customerName', 'title', 'amount', 'status', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'customerName', 'customerPhone', 'title', 'amount', 'status', 'category', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidInvoice(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         isValidInvoice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'title', 'amount', 'status', 'category', 'notes', 'updatedAt'])
+                         );
+      }
+
+      match /bookings/{bookingId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(bookingId);
+        allow create: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         incoming().keys().hasAll(['userId', 'customerName', 'serviceTitle', 'scheduledTime', 'trackingStage', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'customerName', 'serviceTitle', 'scheduledTime', 'location', 'trackingStage', 'category', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidBooking(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         isValidBooking(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['trackingStage', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'serviceTitle', 'scheduledTime', 'location', 'trackingStage', 'category', 'notes', 'updatedAt'])
+                         );
+      }
+
+      match /customers/{customerId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(customerId);
+        allow create: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'tag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'phone', 'email', 'tag', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidCustomer(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         isValidCustomer(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'tag', 'notes', 'updatedAt']);
+      }
+
+      match /notes/{noteId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(noteId);
+        allow create: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt']) &&
+                         isValidNote(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         isValidNote(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'pinned', 'updatedAt'])
+                         );
+      }
+
+      match /ai_chats/{chatId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(chatId);
+        allow create: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'toolType', 'modelId', 'messagesJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'toolType', 'modelId', 'messagesJson', 'createdAt', 'updatedAt']) &&
+                         isValidAiChatSession(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidAiChatSession(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'toolType', 'modelId', 'messagesJson', 'updatedAt']);
+      }
+    }
+
+    // --- Super Admin Control Panel Rules ---
+
+    // 1. Global emergency & commission switches (non-PII single document)
+    match /platform_controls/{controlId} {
+      allow get: if controlId == 'global';
+      allow list: if isVerifiedOwner() || isAnyAdmin();
+      allow create, update: if controlId == 'global' &&
+                               isValidPlatformControls(incoming()) &&
+                               incoming().keys().hasAll([
+                                 'kukRideEnabled', 'kukShopEnabled', 'newBookingsEnabled', 'checkoutPaused',
+                                 'maintenanceMode', 'maintenanceMessage', 'rideCommissionPercent',
+                                 'shopCommissionPercent', 'updatedByUid', 'updatedByEmail', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'kukRideEnabled', 'kukShopEnabled', 'newBookingsEnabled', 'checkoutPaused',
+                                 'maintenanceMode', 'maintenanceMessage', 'rideCommissionPercent',
+                                 'shopCommissionPercent', 'updatedByUid', 'updatedByEmail', 'updatedAt'
+                               ]) &&
+                               incoming().updatedByUid == request.auth.uid &&
+                               (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN']));
+      allow delete: if false;
+    }
+
+    // 2. Verified-owner-only 2FA / Vault PIN / Emergency Recovery config
+    match /owner_security/{docId} {
+      allow get: if isVerifiedOwner() && docId == 'config';
+      allow list: if false;
+      allow create, update: if isVerifiedOwner() &&
+                               docId == 'config' &&
+                               isValidOwnerSecurity(incoming()) &&
+                               incoming().ownerUid == request.auth.uid &&
+                               incoming().keys().hasAll([
+                                 'ownerEmail', 'ownerUid', 'pinHash', 'pinSalt',
+                                 'totpEnabled', 'totpSecretBase32', 'recoveryCodeHashes',
+                                 'trustedDeviceIds', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'ownerEmail', 'ownerUid', 'pinHash', 'pinSalt',
+                                 'totpEnabled', 'totpSecretBase32', 'recoveryCodeHashes',
+                                 'trustedDeviceIds', 'updatedAt'
+                               ]);
+      allow delete: if false;
+    }
+
+    // 3. RBAC Admin Roles (Strictly managed by verified Owner)
+    match /admin_roles/{uid} {
+      allow get: if isValidId(uid) && (isVerifiedOwner() || isOwner(uid));
+      allow list: if isVerifiedOwner();
+      allow create: if isVerifiedOwner() &&
+                       isValidId(uid) &&
+                       isValidAdminRole(incoming(), uid) &&
+                       incoming().keys().hasAll(['targetUid', 'email', 'displayName', 'role', 'active', 'grantedByEmail', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetUid', 'email', 'displayName', 'role', 'active', 'grantedByEmail', 'createdAt', 'updatedAt']);
+      allow update: if isVerifiedOwner() &&
+                       isValidId(uid) &&
+                       isValidAdminRole(incoming(), uid) &&
+                       incoming().targetUid == existing().targetUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'active', 'grantedByEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 4. Super Admin Session Management
+    match /admin_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) &&
+                    (isVerifiedOwner() || (isAnyAdmin() && existing().actorUid == request.auth.uid));
+      allow list: if isVerifiedOwner() ||
+                     (isAnyAdmin() && resource.data.actorUid == request.auth.uid);
+      allow create: if isValidId(sessionId) &&
+                       (isVerifiedOwner() || isAnyAdmin()) &&
+                       isValidAdminSession(incoming()) &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'role', 'deviceId', 'deviceName', 'trustedDevice', 'status', 'createdAt', 'lastActiveAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'role', 'deviceId', 'deviceName', 'trustedDevice', 'status', 'createdAt', 'lastActiveAt']);
+      allow update: if isValidId(sessionId) &&
+                       isValidAdminSession(incoming()) &&
+                       incoming().actorUid == existing().actorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['trustedDevice', 'status', 'lastActiveAt']) &&
+                       (isVerifiedOwner() || (isAnyAdmin() && existing().actorUid == request.auth.uid));
+      allow delete: if false;
+    }
+
+    // 5. Immutable Login & Intrusion Alerts
+    match /login_alerts/{alertId} {
+      allow get, list: if isVerifiedOwner() || hasAdminRole(['OPS_ADMIN']);
+      allow create: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       isValidLoginAlert(incoming()) &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'deviceId', 'deviceName', 'outcome', 'reason', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'deviceId', 'deviceName', 'outcome', 'reason', 'createdAt']) &&
+                       (
+                         (isVerifiedOwner() || isAnyAdmin()) ||
+                         incoming().outcome == 'BLOCKED_UNAUTHORIZED'
+                       );
+      allow update, delete: if false;
+    }
+
+    // 6. Immutable Audit Logs
+    match /audit_logs/{logId} {
+      allow get, list: if isVerifiedOwner() || isAnyAdmin();
+      allow create: if isValidId(logId) &&
+                       (isVerifiedOwner() || isAnyAdmin()) &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // 7. Immutable Verified Payment Ledger (Monetary values cannot be tampered with even by Owner)
+    match /payment_ledger/{txId} {
+      allow get, list: if isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'FINANCE_REVIEWER']);
+      allow create: if isValidId(txId) &&
+                       (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'FINANCE_REVIEWER'])) &&
+                       isValidPaymentLedger(incoming()) &&
+                       incoming().recordedByUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'platform', 'orderOrBookingId', 'customerPhoneMasked', 'amountInr',
+                         'commissionInr', 'netInr', 'paymentStatus', 'flaggedSuspicious',
+                         'disputeStatus', 'disputeNote', 'verifiedImmutable', 'recordedByUid',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'platform', 'orderOrBookingId', 'customerPhoneMasked', 'amountInr',
+                         'commissionInr', 'netInr', 'paymentStatus', 'flaggedSuspicious',
+                         'disputeStatus', 'disputeNote', 'verifiedImmutable', 'recordedByUid',
+                         'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isValidId(txId) &&
+                       (isVerifiedOwner() || hasAdminRole(['FINANCE_REVIEWER'])) &&
+                       isValidPaymentLedger(incoming()) &&
+                       incoming().platform == existing().platform &&
+                       incoming().orderOrBookingId == existing().orderOrBookingId &&
+                       incoming().customerPhoneMasked == existing().customerPhoneMasked &&
+                       incoming().amountInr == existing().amountInr &&
+                       incoming().commissionInr == existing().commissionInr &&
+                       incoming().netInr == existing().netInr &&
+                       incoming().paymentStatus == existing().paymentStatus &&
+                       incoming().verifiedImmutable == existing().verifiedImmutable &&
+                       incoming().recordedByUid == existing().recordedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['flaggedSuspicious', 'disputeStatus', 'disputeNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 8. Cities & Service Areas across India
+    match /service_areas/{areaId} {
+      allow get, list: if isVerifiedOwner() || isAnyAdmin();
+      allow create: if isValidId(areaId) &&
+                       (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN'])) &&
+                       isValidServiceArea(incoming()) &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['cityOrTown', 'district', 'state', 'lat', 'lng', 'radiusKm', 'kukRideActive', 'kukShopActive', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['cityOrTown', 'district', 'state', 'lat', 'lng', 'radiusKm', 'kukRideActive', 'kukShopActive', 'updatedByUid', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(areaId) &&
+                       (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN'])) &&
+                       isValidServiceArea(incoming()) &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['cityOrTown', 'district', 'state', 'lat', 'lng', 'radiusKm', 'kukRideActive', 'kukShopActive', 'updatedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 9. Account Suspension / Reactivation Registry
+    match /user_suspensions/{subjectKey} {
+      allow get, list: if isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR']);
+      allow create: if isValidId(subjectKey) &&
+                       (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR'])) &&
+                       isValidUserSuspension(incoming()) &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['entityType', 'entityId', 'displayName', 'phoneMasked', 'suspended', 'reason', 'updatedByUid', 'updatedByEmail', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['entityType', 'entityId', 'displayName', 'phoneMasked', 'suspended', 'reason', 'updatedByUid', 'updatedByEmail', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(subjectKey) &&
+                       (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR'])) &&
+                       isValidUserSuspension(incoming()) &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().entityType == existing().entityType &&
+                       incoming().entityId == existing().entityId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneMasked', 'suspended', 'reason', 'updatedByUid', 'updatedByEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 10. Immutable Database Backup Snapshots (Verified Owner only)
+    match /platform_backups/{backupId} {
+      allow get, list: if isVerifiedOwner();
+      allow create: if isValidId(backupId) &&
+                       isVerifiedOwner() &&
+                       isValidPlatformBackup(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['trigger', 'createdByUid', 'createdByEmail', 'sha256Checksum', 'summary', 'payloadSizeBytes', 'snapshotPayload', 'createdAt']) &&
+                       incoming().keys().hasOnly(['trigger', 'createdByUid', 'createdByEmail', 'sha256Checksum', 'summary', 'payloadSizeBytes', 'snapshotPayload', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // 11. Remote App Configuration, Branding, AI Model, Feature Flags, Ads & OTA Update Control
+    match /app_remote_config/{configId} {
+      allow get: if configId == 'satish_ai';
+      allow list: if isVerifiedOwner() || isAnyAdmin();
+      allow create, update: if configId == 'satish_ai' &&
+                               isVerifiedOwner() &&
+                               isValidRemoteAppConfig(incoming()) &&
+                               incoming().updatedByUid == request.auth.uid &&
+                               incoming().keys().hasAll([
+                                 'customAppName', 'customTagline', 'aiChatEnabled', 'voiceEnabled',
+                                 'imageUploadEnabled', 'documentReaderEnabled', 'webSearchEnabled',
+                                 'imageGenEnabled', 'mapsEnabled', 'adsEnabled', 'adBannerLabel',
+                                 'defaultAiModel', 'allowDeepModelForFreeUsers', 'dailyAiQuotaPerDevice',
+                                 'apiStatusMessage', 'latestVersionCode', 'latestVersionName',
+                                 'minSupportedVersionCode', 'apkDownloadUrl', 'releaseNotes',
+                                 'forceUpdate', 'updatedByUid', 'updatedByEmail', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'customAppName', 'customTagline', 'aiChatEnabled', 'voiceEnabled',
+                                 'imageUploadEnabled', 'documentReaderEnabled', 'webSearchEnabled',
+                                 'imageGenEnabled', 'mapsEnabled', 'adsEnabled', 'adBannerLabel',
+                                 'defaultAiModel', 'allowDeepModelForFreeUsers', 'dailyAiQuotaPerDevice',
+                                 'apiStatusMessage', 'latestVersionCode', 'latestVersionName',
+                                 'minSupportedVersionCode', 'apkDownloadUrl', 'releaseNotes',
+                                 'forceUpdate', 'updatedByUid', 'updatedByEmail', 'updatedAt'
+                               ]);
+      allow delete: if false;
+    }
+
+    // 12. Crash Reports, Bug Reports & User Feedback
+    match /app_reports/{reportId} {
+      allow get: if isValidId(reportId) &&
+                    (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR']) || isOwner(existing().reporterUid));
+      allow list: if isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR']);
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidAppReport(incoming()) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().adminNote == '' &&
+                       incoming().keys().hasAll([
+                         'reporterUid', 'reporterEmail', 'reportType', 'appVersionCode', 'deviceModel',
+                         'summary', 'stackTracePreview', 'status', 'adminNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'reporterUid', 'reporterEmail', 'reportType', 'appVersionCode', 'deviceModel',
+                         'summary', 'stackTracePreview', 'status', 'adminNote', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isValidId(reportId) &&
+                       (isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR'])) &&
+                       isValidAppReport(incoming()) &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().reportType == existing().reportType &&
+                       incoming().summary == existing().summary &&
+                       incoming().stackTracePreview == existing().stackTracePreview &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- SATISH ROJGAR (Job & Employment Portal) Rules ---
+
+    function isRojgarAdmin() {
+      return isVerifiedOwner() || hasAdminRole(['OPS_ADMIN', 'SUPPORT_MODERATOR']);
+    }
+
+    function isValidRojgarSeeker(data, uid) {
+      return data.userId is string && data.userId == uid &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.phoneMasked is string && data.phoneMasked.size() <= 30 &&
+             data.phoneVerified is bool &&
+             data.phoneVerifiedMethod is string && data.phoneVerifiedMethod.size() <= 40 &&
+             data.allowDirectEmployerContact is bool &&
+             data.age is int && data.age >= 18 && data.age <= 80 &&
+             data.state is string && data.state.size() >= 1 && data.state.size() <= 100 &&
+             data.district is string && data.district.size() >= 1 && data.district.size() <= 100 &&
+             data.villageOrCity is string && data.villageOrCity.size() >= 1 && data.villageOrCity.size() <= 120 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.education is string && data.education.size() >= 1 && data.education.size() <= 80 &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60 &&
+             data.experienceSummary is string && data.experienceSummary.size() <= 500 &&
+             data.skills is list && data.skills.size() <= 20 &&
+             (data.skills.size() == 0 || data.skills[0] is string) &&
+             data.expectedSalaryInr is int && data.expectedSalaryInr >= 0 && data.expectedSalaryInr <= 10000000 &&
+             data.wageType is string && data.wageType in ['DAILY', 'MONTHLY', 'BOTH'] &&
+             data.maxDistanceKm is int && data.maxDistanceKm >= 1 && data.maxDistanceKm <= 3000 &&
+             data.willingToRelocate is bool &&
+             data.photoBase64 is string && data.photoBase64.size() <= 180000 &&
+             data.blocked is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarEmployer(data, uid) {
+      return data.userId is string && data.userId == uid &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.phoneMasked is string && data.phoneMasked.size() <= 30 &&
+             data.phoneVerified is bool &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+             data.companyAddress is string && data.companyAddress.size() >= 1 && data.companyAddress.size() <= 250 &&
+             data.state is string && data.state.size() >= 1 && data.state.size() <= 100 &&
+             data.district is string && data.district.size() >= 1 && data.district.size() <= 100 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.workerCategoryNeeded is string && data.workerCategoryNeeded.size() >= 1 && data.workerCategoryNeeded.size() <= 100 &&
+             data.kycDocType is string && data.kycDocType.size() <= 40 &&
+             data.kycLast4 is string && data.kycLast4.size() <= 20 &&
+             data.kycVerified is bool &&
+             data.zeroFeePledge is bool &&
+             data.blocked is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarJob(data) {
+      return data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 1500 &&
+             data.address is string && data.address.size() >= 1 && data.address.size() <= 250 &&
+             data.villageOrCity is string && data.villageOrCity.size() <= 120 &&
+             data.district is string && data.district.size() >= 1 && data.district.size() <= 100 &&
+             data.state is string && data.state.size() >= 1 && data.state.size() <= 100 &&
+             data.postalCode is string && data.postalCode.size() <= 12 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.wageType is string && data.wageType in ['DAILY', 'MONTHLY'] &&
+             data.salaryInr is int && data.salaryInr >= 50 && data.salaryInr <= 10000000 &&
+             data.openingsCount is int && data.openingsCount >= 1 && data.openingsCount <= 5000 &&
+             data.minAge is int && data.minAge >= 18 && data.minAge <= 75 &&
+             data.maxAge is int && data.maxAge >= data.minAge && data.maxAge <= 80 &&
+             data.educationRequired is string && data.educationRequired.size() <= 80 &&
+             data.skillsRequired is list && data.skillsRequired.size() <= 20 &&
+             (data.skillsRequired.size() == 0 || data.skillsRequired[0] is string) &&
+             data.workingHours is string && data.workingHours.size() >= 1 && data.workingHours.size() <= 80 &&
+             data.leaveInfo is string && data.leaveInfo.size() <= 120 &&
+             data.accommodationAndFood is string && data.accommodationAndFood.size() <= 120 &&
+             data.startDateLabel is string && data.startDateLabel.size() <= 60 &&
+             data.contactPhoneMasked is string && data.contactPhoneMasked.size() <= 30 &&
+             data.contactPhone is string && data.contactPhone.size() <= 20 &&
+             data.sharePhonePublicly is bool &&
+             (data.sharePhonePublicly == true || data.contactPhone == '') &&
+             data.employerKycVerified is bool &&
+             data.zeroFeePledge == true &&
+             data.status is string && data.status in ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'REMOVED_FAKE', 'CLOSED'] &&
+             data.adminNote is string && data.adminNote.size() <= 300 &&
+             data.expiresAtMillis is int && data.expiresAtMillis >= 0 &&
+             data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarApplication(data) {
+      return data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128 &&
+             data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 150 &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+             data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+             data.applicantUid is string && data.applicantUid.size() >= 1 && data.applicantUid.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() >= 1 && data.applicantName.size() <= 100 &&
+             data.applicantAge is int && data.applicantAge >= 18 && data.applicantAge <= 80 &&
+             data.applicantDistrict is string && data.applicantDistrict.size() <= 100 &&
+             data.applicantState is string && data.applicantState.size() <= 100 &&
+             data.applicantSkills is list && data.applicantSkills.size() <= 20 &&
+             data.applicantEducation is string && data.applicantEducation.size() <= 80 &&
+             data.applicantExperience is string && data.applicantExperience.size() <= 200 &&
+             data.applicantPhoneMasked is string && data.applicantPhoneMasked.size() <= 30 &&
+             data.applicantPhone is string && data.applicantPhone.size() <= 20 &&
+             data.employerContactPhone is string && data.employerContactPhone.size() <= 20 &&
+             data.coverNote is string && data.coverNote.size() <= 400 &&
+             data.status is string && data.status in ['APPLIED', 'SHORTLISTED', 'HIRED', 'REJECTED', 'WITHDRAWN'] &&
+             data.employerNote is string && data.employerNote.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarLabourWorker(data, uid) {
+      return data.userId is string && data.userId == uid &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.dailyWageInr is int && data.dailyWageInr >= 100 && data.dailyWageInr <= 50000 &&
+             data.age is int && data.age >= 18 && data.age <= 80 &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60 &&
+             data.state is string && data.state.size() >= 1 && data.state.size() <= 100 &&
+             data.district is string && data.district.size() >= 1 && data.district.size() <= 100 &&
+             data.villageOrCity is string && data.villageOrCity.size() >= 1 && data.villageOrCity.size() <= 120 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.availableToday is bool &&
+             data.phoneMasked is string && data.phoneMasked.size() <= 30 &&
+             data.allowEmployerHireContact is bool &&
+             data.photoBase64 is string && data.photoBase64.size() <= 180000 &&
+             data.blocked is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarLabourHire(data) {
+      return data.workerUid is string && data.workerUid.size() >= 1 && data.workerUid.size() <= 128 &&
+             data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 100 &&
+             data.workerCategory is string && data.workerCategory.size() >= 1 && data.workerCategory.size() <= 80 &&
+             data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+             data.employerName is string && data.employerName.size() >= 1 && data.employerName.size() <= 100 &&
+             data.workLocation is string && data.workLocation.size() >= 1 && data.workLocation.size() <= 200 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.offeredDailyWageInr is int && data.offeredDailyWageInr >= 100 && data.offeredDailyWageInr <= 50000 &&
+             data.workDateLabel is string && data.workDateLabel.size() >= 1 && data.workDateLabel.size() <= 80 &&
+             data.workNotes is string && data.workNotes.size() <= 400 &&
+             data.employerPhoneIfShared is string && data.employerPhoneIfShared.size() <= 20 &&
+             data.workerPhoneIfAccepted is string && data.workerPhoneIfAccepted.size() <= 20 &&
+             data.status is string && data.status in ['REQUESTED', 'ACCEPTED', 'DECLINED', 'COMPLETED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarReport(data) {
+      return data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+             data.targetType is string && data.targetType in ['JOB', 'EMPLOYER', 'WORKER'] &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 150 &&
+             data.reasonCategory is string && data.reasonCategory in ['MONEY_DEMAND', 'FAKE_JOB', 'WRONG_ADDRESS', 'ABUSIVE_BEHAVIOR', 'OTHER'] &&
+             data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+             data.status is string && data.status in ['OPEN', 'ACTION_TAKEN', 'DISMISSED'] &&
+             data.adminResolutionNote is string && data.adminResolutionNote.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarCategory(data) {
+      return data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 60 &&
+             data.nameHi is string && data.nameHi.size() >= 1 && data.nameHi.size() <= 60 &&
+             data.section is string && data.section in ['JOB', 'LABOUR'] &&
+             data.active is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRojgarSettings(data) {
+      return data.aiJobSearchEnabled is bool &&
+             data.labourChowkEnabled is bool &&
+             data.govtJobsInfoEnabled is bool &&
+             data.employerPostingEnabled is bool &&
+             data.scamAlertBannerEn is string && data.scamAlertBannerEn.size() <= 300 &&
+             data.scamAlertBannerHi is string && data.scamAlertBannerHi.size() <= 300 &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /rojgar_seekers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isRojgarAdmin());
+      allow list: if isRojgarAdmin();
+      allow create: if isOwner(uid) &&
+                       isValidId(uid) &&
+                       isValidRojgarSeeker(incoming(), uid) &&
+                       incoming().blocked == false &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'phone', 'phoneMasked', 'phoneVerified', 'phoneVerifiedMethod',
+                         'allowDirectEmployerContact', 'age', 'state', 'district', 'villageOrCity', 'lat', 'lng',
+                         'education', 'experienceYears', 'experienceSummary', 'skills', 'expectedSalaryInr',
+                         'wageType', 'maxDistanceKm', 'willingToRelocate', 'photoBase64', 'blocked',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'phone', 'phoneMasked', 'phoneVerified', 'phoneVerifiedMethod',
+                         'allowDirectEmployerContact', 'age', 'state', 'district', 'villageOrCity', 'lat', 'lng',
+                         'education', 'experienceYears', 'experienceSummary', 'skills', 'expectedSalaryInr',
+                         'wageType', 'maxDistanceKm', 'willingToRelocate', 'photoBase64', 'blocked',
+                         'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isValidId(uid) &&
+                       isValidRojgarSeeker(incoming(), uid) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       ((isOwner(uid) && incoming().blocked == existing().blocked) || isRojgarAdmin());
+      allow delete: if false;
+    }
+
+    match /rojgar_employers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isRojgarAdmin());
+      allow list: if isRojgarAdmin();
+      allow create: if isOwner(uid) &&
+                       isValidId(uid) &&
+                       isValidRojgarEmployer(incoming(), uid) &&
+                       incoming().blocked == false &&
+                       incoming().zeroFeePledge == true &&
+                       (incoming().kycVerified == false || isRojgarAdmin()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'ownerName', 'phone', 'phoneMasked', 'phoneVerified',
+                         'companyName', 'companyAddress', 'state', 'district', 'lat', 'lng',
+                         'workerCategoryNeeded', 'kycDocType', 'kycLast4', 'kycVerified',
+                         'zeroFeePledge', 'blocked', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'ownerName', 'phone', 'phoneMasked', 'phoneVerified',
+                         'companyName', 'companyAddress', 'state', 'district', 'lat', 'lng',
+                         'workerCategoryNeeded', 'kycDocType', 'kycLast4', 'kycVerified',
+                         'zeroFeePledge', 'blocked', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isValidId(uid) &&
+                       isValidRojgarEmployer(incoming(), uid) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       ((isOwner(uid) && incoming().blocked == existing().blocked && incoming().kycVerified == existing().kycVerified) || isRojgarAdmin());
+      allow delete: if false;
+    }
+
+    match /rojgar_jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId) &&
+                    (existing().status == 'APPROVED' || existing().employerUid == request.auth.uid || isRojgarAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'APPROVED' || resource.data.employerUid == request.auth.uid || isRojgarAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       isValidRojgarJob(incoming()) &&
+                       incoming().employerUid == request.auth.uid &&
+                       incoming().reportCount == 0 &&
+                       (incoming().status == 'PENDING_APPROVAL' || (isRojgarAdmin() && incoming().status == 'APPROVED')) &&
+                       incoming().keys().hasAll([
+                         'employerUid', 'companyName', 'ownerName', 'category', 'title', 'description',
+                         'address', 'villageOrCity', 'district', 'state', 'postalCode', 'lat', 'lng',
+                         'wageType', 'salaryInr', 'openingsCount', 'minAge', 'maxAge', 'educationRequired',
+                         'skillsRequired', 'workingHours', 'leaveInfo', 'accommodationAndFood', 'startDateLabel',
+                         'contactPhoneMasked', 'contactPhone', 'sharePhonePublicly', 'employerKycVerified',
+                         'zeroFeePledge', 'status', 'adminNote', 'expiresAtMillis', 'reportCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'employerUid', 'companyName', 'ownerName', 'category', 'title', 'description',
+                         'address', 'villageOrCity', 'district', 'state', 'postalCode', 'lat', 'lng',
+                         'wageType', 'salaryInr', 'openingsCount', 'minAge', 'maxAge', 'educationRequired',
+                         'skillsRequired', 'workingHours', 'leaveInfo', 'accommodationAndFood', 'startDateLabel',
+                         'contactPhoneMasked', 'contactPhone', 'sharePhonePublicly', 'employerKycVerified',
+                         'zeroFeePledge', 'status', 'adminNote', 'expiresAtMillis', 'reportCount',
+                         'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       isValidRojgarJob(incoming()) &&
+                       incoming().employerUid == existing().employerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isRojgarAdmin() ||
+                         (
+                           isOwner(existing().employerUid) &&
+                           incoming().status in ['PENDING_APPROVAL', 'CLOSED'] &&
+                           incoming().employerKycVerified == existing().employerKycVerified &&
+                           incoming().reportCount == existing().reportCount
+                         )
+                       );
+      allow delete: if isValidId(jobId) && isRojgarAdmin();
+    }
+
+    match /rojgar_applications/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) &&
+                    (existing().applicantUid == request.auth.uid || existing().employerUid == request.auth.uid || isRojgarAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.applicantUid == request.auth.uid || resource.data.employerUid == request.auth.uid || isRojgarAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(appId) &&
+                       isValidRojgarApplication(incoming()) &&
+                       incoming().applicantUid == request.auth.uid &&
+                       incoming().status == 'APPLIED' &&
+                       incoming().employerContactPhone == '' &&
+                       incoming().employerNote == '' &&
+                       incoming().keys().hasAll([
+                         'jobId', 'jobTitle', 'companyName', 'employerUid', 'applicantUid', 'applicantName',
+                         'applicantAge', 'applicantDistrict', 'applicantState', 'applicantSkills',
+                         'applicantEducation', 'applicantExperience', 'applicantPhoneMasked', 'applicantPhone',
+                         'employerContactPhone', 'coverNote', 'status', 'employerNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'jobId', 'jobTitle', 'companyName', 'employerUid', 'applicantUid', 'applicantName',
+                         'applicantAge', 'applicantDistrict', 'applicantState', 'applicantSkills',
+                         'applicantEducation', 'applicantExperience', 'applicantPhoneMasked', 'applicantPhone',
+                         'employerContactPhone', 'coverNote', 'status', 'employerNote', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isSignedIn() &&
+                       isValidId(appId) &&
+                       isValidRojgarApplication(incoming()) &&
+                       incoming().applicantUid == existing().applicantUid &&
+                       incoming().employerUid == existing().employerUid &&
+                       incoming().jobId == existing().jobId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isOwner(existing().applicantUid) && incoming().status == 'WITHDRAWN' && incoming().employerContactPhone == existing().employerContactPhone) ||
+                         (isOwner(existing().employerUid) && incoming().status in ['APPLIED', 'SHORTLISTED', 'HIRED', 'REJECTED']) ||
+                         isRojgarAdmin()
+                       );
+      allow delete: if false;
+    }
+
+    match /rojgar_labour_workers/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) &&
+                    ((existing().availableToday == true && existing().blocked == false) || existing().userId == request.auth.uid || isRojgarAdmin());
+      allow list: if isSignedIn() &&
+                     ((resource.data.availableToday == true && resource.data.blocked == false) || resource.data.userId == request.auth.uid || isRojgarAdmin());
+      allow create: if isOwner(uid) &&
+                       isValidId(uid) &&
+                       isValidRojgarLabourWorker(incoming(), uid) &&
+                       incoming().blocked == false &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'category', 'dailyWageInr', 'age', 'experienceYears',
+                         'state', 'district', 'villageOrCity', 'lat', 'lng', 'availableToday',
+                         'phoneMasked', 'allowEmployerHireContact', 'photoBase64', 'blocked',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'category', 'dailyWageInr', 'age', 'experienceYears',
+                         'state', 'district', 'villageOrCity', 'lat', 'lng', 'availableToday',
+                         'phoneMasked', 'allowEmployerHireContact', 'photoBase64', 'blocked',
+                         'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isValidId(uid) &&
+                       isValidRojgarLabourWorker(incoming(), uid) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       ((isOwner(uid) && incoming().blocked == existing().blocked) || isRojgarAdmin());
+      allow delete: if false;
+    }
+
+    match /rojgar_labour_hires/{hireId} {
+      allow get: if isSignedIn() && isValidId(hireId) &&
+                    (existing().workerUid == request.auth.uid || existing().employerUid == request.auth.uid || isRojgarAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.workerUid == request.auth.uid || resource.data.employerUid == request.auth.uid || isRojgarAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(hireId) &&
+                       isValidRojgarLabourHire(incoming()) &&
+                       incoming().employerUid == request.auth.uid &&
+                       incoming().status == 'REQUESTED' &&
+                       incoming().workerPhoneIfAccepted == '' &&
+                       incoming().keys().hasAll([
+                         'workerUid', 'workerName', 'workerCategory', 'employerUid', 'employerName',
+                         'workLocation', 'lat', 'lng', 'offeredDailyWageInr', 'workDateLabel', 'workNotes',
+                         'employerPhoneIfShared', 'workerPhoneIfAccepted', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'workerUid', 'workerName', 'workerCategory', 'employerUid', 'employerName',
+                         'workLocation', 'lat', 'lng', 'offeredDailyWageInr', 'workDateLabel', 'workNotes',
+                         'employerPhoneIfShared', 'workerPhoneIfAccepted', 'status', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isSignedIn() &&
+                       isValidId(hireId) &&
+                       isValidRojgarLabourHire(incoming()) &&
+                       incoming().workerUid == existing().workerUid &&
+                       incoming().employerUid == existing().employerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isOwner(existing().workerUid) && incoming().status in ['ACCEPTED', 'DECLINED']) ||
+                         (isOwner(existing().employerUid) && incoming().status in ['REQUESTED', 'COMPLETED'] && incoming().workerPhoneIfAccepted == existing().workerPhoneIfAccepted) ||
+                         isRojgarAdmin()
+                       );
+      allow delete: if false;
+    }
+
+    match /rojgar_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) &&
+                    (existing().reporterUid == request.auth.uid || isRojgarAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.reporterUid == request.auth.uid || isRojgarAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidRojgarReport(incoming()) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().adminResolutionNote == '' &&
+                       incoming().keys().hasAll([
+                         'reporterUid', 'targetType', 'targetId', 'targetTitle', 'reasonCategory',
+                         'details', 'status', 'adminResolutionNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'reporterUid', 'targetType', 'targetId', 'targetTitle', 'reasonCategory',
+                         'details', 'status', 'adminResolutionNote', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isValidId(reportId) &&
+                       isRojgarAdmin() &&
+                       isValidRojgarReport(incoming()) &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().targetId == existing().targetId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminResolutionNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /rojgar_categories/{categoryId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(categoryId) &&
+                               isRojgarAdmin() &&
+                               isValidRojgarCategory(incoming()) &&
+                               incoming().createdByUid == request.auth.uid &&
+                               incoming().keys().hasAll(['nameEn', 'nameHi', 'section', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['nameEn', 'nameHi', 'section', 'active', 'createdByUid', 'createdAt', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isRojgarAdmin();
+    }
+
+    match /rojgar_settings/{configId} {
+      allow get: if configId == 'config';
+      allow list: if isRojgarAdmin();
+      allow create, update: if configId == 'config' &&
+                               isRojgarAdmin() &&
+                               isValidRojgarSettings(incoming()) &&
+                               incoming().updatedByUid == request.auth.uid &&
+                               incoming().keys().hasAll([
+                                 'aiJobSearchEnabled', 'labourChowkEnabled', 'govtJobsInfoEnabled',
+                                 'employerPostingEnabled', 'scamAlertBannerEn', 'scamAlertBannerHi',
+                                 'updatedByUid', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'aiJobSearchEnabled', 'labourChowkEnabled', 'govtJobsInfoEnabled',
+                                 'employerPostingEnabled', 'scamAlertBannerEn', 'scamAlertBannerHi',
+                                 'updatedByUid', 'updatedAt'
+                               ]);
+      allow delete: if false;
+    }
+  }
+}

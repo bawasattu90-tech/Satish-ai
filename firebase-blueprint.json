@@ -1,0 +1,777 @@
+{
+  "entities": {
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Billing and payment record for a customer or personal expense.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer or vendor name."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Optional customer contact phone."
+        },
+        "title": {
+          "type": "string",
+          "description": "Itemized service or billing description."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total monetary amount."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "PAID", "OVERDUE"],
+          "description": "Payment status."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BUSINESS", "PERSONAL"],
+          "description": "Workspace scope."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional billing notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "customerName", "title", "amount", "status", "category", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Appointment booking and order/service tracking entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer or contact name."
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Booked service or tracked order item."
+        },
+        "scheduledTime": {
+          "type": "string",
+          "description": "Scheduled date and time label."
+        },
+        "location": {
+          "type": "string",
+          "description": "Optional shop, delivery, or meeting location."
+        },
+        "trackingStage": {
+          "type": "string",
+          "enum": ["BOOKED", "IN_PROGRESS", "READY", "COMPLETED"],
+          "description": "Current fulfillment or tracking stage."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BUSINESS", "PERSONAL"],
+          "description": "Workspace scope."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional booking or tracking notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "customerName", "serviceTitle", "scheduledTime", "trackingStage", "category", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer or personal contact record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional email address."
+        },
+        "tag": {
+          "type": "string",
+          "enum": ["VIP", "REGULAR", "PERSONAL"],
+          "description": "Customer classification tag."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes about the customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "name", "tag", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Business or personal quick note and checklist.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Note title."
+        },
+        "content": {
+          "type": "string",
+          "description": "Note body content."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BUSINESS", "PERSONAL"],
+          "description": "Workspace scope."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the note is pinned."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["userId", "title", "content", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "PlatformControls": {
+      "title": "PlatformControls",
+      "description": "Global emergency and business commission controls managed by verified Owner Satish Kukreti.",
+      "type": "object",
+      "properties": {
+        "kukRideEnabled": { "type": "boolean", "description": "Master toggle for Kuk Ride service." },
+        "kukShopEnabled": { "type": "boolean", "description": "Master toggle for Kuk Shop service." },
+        "newBookingsEnabled": { "type": "boolean", "description": "Whether new Kuk Ride bookings are accepted." },
+        "checkoutPaused": { "type": "boolean", "description": "Emergency checkout pause toggle." },
+        "maintenanceMode": { "type": "boolean", "description": "App-wide maintenance mode switch." },
+        "maintenanceMessage": { "type": "string", "description": "User-facing maintenance notice." },
+        "rideCommissionPercent": { "type": "number", "description": "Global Kuk Ride commission percentage." },
+        "shopCommissionPercent": { "type": "number", "description": "Global Kuk Shop commission percentage." },
+        "updatedByUid": { "type": "string", "description": "UID of verified admin making the update." },
+        "updatedByEmail": { "type": "string", "description": "Verified email of admin making the update." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["kukRideEnabled", "kukShopEnabled", "newBookingsEnabled", "checkoutPaused", "maintenanceMode", "maintenanceMessage", "rideCommissionPercent", "shopCommissionPercent", "updatedByUid", "updatedByEmail", "updatedAt"]
+    },
+    "OwnerSecurityConfig": {
+      "title": "OwnerSecurityConfig",
+      "description": "Verified owner security vault configuration (PBKDF2 PIN, TOTP 2FA secret, recovery hashes, trusted devices).",
+      "type": "object",
+      "properties": {
+        "ownerEmail": { "type": "string", "description": "Verified owner email address." },
+        "ownerUid": { "type": "string", "description": "Owner Firebase UID." },
+        "pinHash": { "type": "string", "description": "PBKDF2-HMAC-SHA256 hash of Vault PIN." },
+        "pinSalt": { "type": "string", "description": "Base64 salt for Vault PIN." },
+        "totpEnabled": { "type": "boolean", "description": "Whether RFC 6238 TOTP 2FA is active." },
+        "totpSecretBase32": { "type": "string", "description": "Owner-only Base32 TOTP secret." },
+        "recoveryCodeHashes": { "type": "array", "description": "Bounded list of salted PBKDF2 emergency recovery code hashes." },
+        "trustedDeviceIds": { "type": "array", "description": "Bounded list of trusted device IDs." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["ownerEmail", "ownerUid", "pinHash", "pinSalt", "totpEnabled", "totpSecretBase32", "recoveryCodeHashes", "trustedDeviceIds", "updatedAt"]
+    },
+    "AdminRoleAssignment": {
+      "title": "AdminRoleAssignment",
+      "description": "RBAC role assignment controlled strictly by the verified owner.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "description": "Assigned Firebase user UID." },
+        "email": { "type": "string", "description": "Assigned user Google email." },
+        "displayName": { "type": "string", "description": "Assigned staff or admin name." },
+        "role": { "type": "string", "enum": ["OWNER", "OPS_ADMIN", "FINANCE_REVIEWER", "SUPPORT_MODERATOR"], "description": "RBAC role." },
+        "active": { "type": "boolean", "description": "Whether role is active." },
+        "grantedByEmail": { "type": "string", "description": "Owner email that granted the role." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["targetUid", "email", "displayName", "role", "active", "grantedByEmail", "createdAt", "updatedAt"]
+    },
+    "AdminSession": {
+      "title": "AdminSession",
+      "description": "Tracked Super Admin device session for revocation and trusted-device control.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "description": "Firebase UID of session user." },
+        "actorEmail": { "type": "string", "description": "Google email of session user." },
+        "role": { "type": "string", "description": "Active RBAC role label." },
+        "deviceId": { "type": "string", "description": "App installation / device identifier." },
+        "deviceName": { "type": "string", "description": "Human-readable Android device name." },
+        "trustedDevice": { "type": "boolean", "description": "Whether verified as trusted recovery device." },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED", "EXPIRED"], "description": "Session lifecycle state." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "lastActiveAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last heartbeat." }
+      },
+      "required": ["actorUid", "actorEmail", "role", "deviceId", "deviceName", "trustedDevice", "status", "createdAt", "lastActiveAt"]
+    },
+    "LoginAlert": {
+      "title": "LoginAlert",
+      "description": "Immutable login and unauthorized access alert entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "description": "Firebase UID." },
+        "actorEmail": { "type": "string", "description": "Attempted account email." },
+        "deviceId": { "type": "string", "description": "Device identifier." },
+        "deviceName": { "type": "string", "description": "Device model label." },
+        "outcome": { "type": "string", "enum": ["SUCCESS", "BLOCKED_UNAUTHORIZED", "FAILED_2FA", "RECOVERY_USED", "SIGNED_OUT"], "description": "Security outcome." },
+        "reason": { "type": "string", "description": "Summary reason." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["actorUid", "actorEmail", "deviceId", "deviceName", "outcome", "reason", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable Super Admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "description": "Acting Firebase UID." },
+        "actorEmail": { "type": "string", "description": "Acting email." },
+        "actorRole": { "type": "string", "description": "RBAC role at time of action." },
+        "action": { "type": "string", "description": "Action identifier." },
+        "targetType": { "type": "string", "description": "Affected domain entity type." },
+        "targetId": { "type": "string", "description": "Affected record ID." },
+        "summary": { "type": "string", "description": "Human-readable audit description." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "PaymentLedgerEntry": {
+      "title": "PaymentLedgerEntry",
+      "description": "Immutable verified payment record with append-only dispute and review state.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["KUK_RIDE", "KUK_SHOP", "SATISH_AI"], "description": "Origin module." },
+        "orderOrBookingId": { "type": "string", "description": "Source order/booking/invoice ID." },
+        "customerPhoneMasked": { "type": "string", "description": "Masked customer phone." },
+        "amountInr": { "type": "number", "description": "Immutable gross amount in INR." },
+        "commissionInr": { "type": "number", "description": "Immutable commission amount in INR." },
+        "netInr": { "type": "number", "description": "Immutable merchant/driver net amount in INR." },
+        "paymentStatus": { "type": "string", "description": "Immutable recorded payment status." },
+        "flaggedSuspicious": { "type": "boolean", "description": "Flagged for suspicious review." },
+        "disputeStatus": { "type": "string", "enum": ["NONE", "UNDER_REVIEW", "REFUND_APPROVED", "DISPUTE_CLEARED", "FLAGGED_FRAUD"], "description": "Dispute review outcome." },
+        "disputeNote": { "type": "string", "description": "Reviewer note." },
+        "verifiedImmutable": { "type": "boolean", "description": "Locks monetary fields against mutation." },
+        "recordedByUid": { "type": "string", "description": "UID of recording actor." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["platform", "orderOrBookingId", "customerPhoneMasked", "amountInr", "commissionInr", "netInr", "paymentStatus", "flaggedSuspicious", "disputeStatus", "disputeNote", "verifiedImmutable", "recordedByUid", "createdAt", "updatedAt"]
+    },
+    "ServiceArea": {
+      "title": "ServiceArea",
+      "description": "Managed city, town, district, or corridor service area across India.",
+      "type": "object",
+      "properties": {
+        "cityOrTown": { "type": "string", "description": "City or town name." },
+        "district": { "type": "string", "description": "District name." },
+        "state": { "type": "string", "description": "State or UT name." },
+        "lat": { "type": "number", "description": "Center latitude." },
+        "lng": { "type": "number", "description": "Center longitude." },
+        "radiusKm": { "type": "number", "description": "Service radius in kilometers." },
+        "kukRideActive": { "type": "boolean", "description": "Whether Kuk Ride operates here." },
+        "kukShopActive": { "type": "boolean", "description": "Whether Kuk Shop operates here." },
+        "updatedByUid": { "type": "string", "description": "UID of admin updating area." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["cityOrTown", "district", "state", "lat", "lng", "radiusKm", "kukRideActive", "kukShopActive", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "UserSuspension": {
+      "title": "UserSuspension",
+      "description": "Account suspension or reactivation record for customers, drivers, and shopkeepers.",
+      "type": "object",
+      "properties": {
+        "entityType": { "type": "string", "enum": ["CUSTOMER", "DRIVER", "SHOPKEEPER"], "description": "Account category." },
+        "entityId": { "type": "string", "description": "Account identifier." },
+        "displayName": { "type": "string", "description": "Account display name." },
+        "phoneMasked": { "type": "string", "description": "Masked contact number." },
+        "suspended": { "type": "boolean", "description": "Current suspension flag." },
+        "reason": { "type": "string", "description": "Administrative reason." },
+        "updatedByUid": { "type": "string", "description": "UID of admin." },
+        "updatedByEmail": { "type": "string", "description": "Email of admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["entityType", "entityId", "displayName", "phoneMasked", "suspended", "reason", "updatedByUid", "updatedByEmail", "createdAt", "updatedAt"]
+    },
+    "PlatformBackup": {
+      "title": "PlatformBackup",
+      "description": "Immutable automated or manual backup snapshot with SHA-256 verification.",
+      "type": "object",
+      "properties": {
+        "trigger": { "type": "string", "enum": ["AUTO_SCHEDULED", "MANUAL", "PRE_RESTORE_SAFETY"], "description": "What triggered this backup." },
+        "createdByUid": { "type": "string", "description": "Owner Firebase UID." },
+        "createdByEmail": { "type": "string", "description": "Verified owner email." },
+        "sha256Checksum": { "type": "string", "description": "SHA-256 integrity digest." },
+        "summary": { "type": "string", "description": "Human-readable count summary." },
+        "payloadSizeBytes": { "type": "integer", "description": "Snapshot byte size." },
+        "snapshotPayload": { "type": "string", "description": "Serialized JSON state snapshot." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["trigger", "createdByUid", "createdByEmail", "sha256Checksum", "summary", "payloadSizeBytes", "snapshotPayload", "createdAt"]
+    },
+    "RemoteAppConfig": {
+      "title": "RemoteAppConfig",
+      "description": "Server-side dynamic branding, AI model config, feature flags, ad settings, and OTA update metadata controlled solely by the verified owner.",
+      "type": "object",
+      "properties": {
+        "customAppName": { "type": "string", "description": "Remote app display name." },
+        "customTagline": { "type": "string", "description": "Remote tagline shown on home header." },
+        "aiChatEnabled": { "type": "boolean", "description": "Global switch for AI Copilot chat." },
+        "voiceEnabled": { "type": "boolean", "description": "Global switch for voice input/output." },
+        "imageUploadEnabled": { "type": "boolean", "description": "Global switch for multimodal image understanding." },
+        "documentReaderEnabled": { "type": "boolean", "description": "Global switch for PDF and text document reading." },
+        "webSearchEnabled": { "type": "boolean", "description": "Global switch for live Google Search grounding." },
+        "imageGenEnabled": { "type": "boolean", "description": "Global switch for AI Image Studio." },
+        "mapsEnabled": { "type": "boolean", "description": "Global switch for Maps & location helpers." },
+        "adsEnabled": { "type": "boolean", "description": "Master switch for sponsor/AdMob banner display." },
+        "adBannerLabel": { "type": "string", "description": "Banner disclosure or sponsor copy." },
+        "defaultAiModel": { "type": "string", "enum": ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon"], "description": "Default Gemini model ID." },
+        "allowDeepModelForFreeUsers": { "type": "boolean", "description": "Whether general users may switch to gemini-4-argon." },
+        "dailyAiQuotaPerDevice": { "type": "integer", "description": "Max daily AI requests allowed per device." },
+        "apiStatusMessage": { "type": "string", "description": "Runtime operational status note." },
+        "latestVersionCode": { "type": "integer", "description": "Latest published Android versionCode." },
+        "latestVersionName": { "type": "string", "description": "Latest published versionName." },
+        "minSupportedVersionCode": { "type": "integer", "description": "Minimum supported versionCode." },
+        "apkDownloadUrl": { "type": "string", "description": "Trusted HTTPS link to APK or Play Store listing." },
+        "releaseNotes": { "type": "string", "description": "Human-readable update changelog." },
+        "forceUpdate": { "type": "boolean", "description": "Whether update prompt blocks older unsupported versions." },
+        "updatedByUid": { "type": "string", "description": "Verified owner Firebase UID." },
+        "updatedByEmail": { "type": "string", "description": "Verified owner Google email." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": [
+        "customAppName", "customTagline", "aiChatEnabled", "voiceEnabled",
+        "imageUploadEnabled", "documentReaderEnabled", "webSearchEnabled", "imageGenEnabled",
+        "mapsEnabled", "adsEnabled", "adBannerLabel", "defaultAiModel",
+        "allowDeepModelForFreeUsers", "dailyAiQuotaPerDevice", "apiStatusMessage",
+        "latestVersionCode", "latestVersionName", "minSupportedVersionCode", "apkDownloadUrl",
+        "releaseNotes", "forceUpdate", "updatedByUid", "updatedByEmail", "updatedAt"
+      ]
+    },
+    "AppReport": {
+      "title": "AppReport",
+      "description": "Crash diagnostics, bug reports, or user feedback submitted for admin inspection.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "description": "Authenticated reporter UID." },
+        "reporterEmail": { "type": "string", "description": "Reporter email or masked contact." },
+        "reportType": { "type": "string", "enum": ["CRASH", "BUG", "FEEDBACK"], "description": "Report category." },
+        "appVersionCode": { "type": "integer", "description": "Installed versionCode." },
+        "deviceModel": { "type": "string", "description": "Android manufacturer and model." },
+        "summary": { "type": "string", "description": "Short issue summary." },
+        "stackTracePreview": { "type": "string", "description": "Optional truncated stack trace." },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"], "description": "Admin triage status." },
+        "adminNote": { "type": "string", "description": "Admin triage note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": [
+        "reporterUid", "reporterEmail", "reportType", "appVersionCode", "deviceModel",
+        "summary", "stackTracePreview", "status", "adminNote", "createdAt", "updatedAt"
+      ]
+    },
+    "AiChatSession": {
+      "title": "AiChatSession",
+      "description": "User-owned persisted AI conversation history thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID." },
+        "title": { "type": "string", "description": "Conversation title." },
+        "toolType": { "type": "string", "description": "AI feature module identifier." },
+        "modelId": { "type": "string", "description": "Last model used in session." },
+        "messagesJson": { "type": "string", "description": "Serialized chat transcript JSON." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "title", "toolType", "modelId", "messagesJson", "createdAt", "updatedAt"]
+    },
+    "RojgarSeeker": {
+      "title": "RojgarSeeker",
+      "description": "Private job seeker registration profile with OTP/account verification status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "phoneMasked": { "type": "string" },
+        "phoneVerified": { "type": "boolean" },
+        "phoneVerifiedMethod": { "type": "string" },
+        "allowDirectEmployerContact": { "type": "boolean" },
+        "age": { "type": "integer" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "villageOrCity": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "education": { "type": "string" },
+        "experienceYears": { "type": "integer" },
+        "experienceSummary": { "type": "string" },
+        "skills": { "type": "array" },
+        "expectedSalaryInr": { "type": "integer" },
+        "wageType": { "type": "string", "enum": ["DAILY", "MONTHLY", "BOTH"] },
+        "maxDistanceKm": { "type": "integer" },
+        "willingToRelocate": { "type": "boolean" },
+        "photoBase64": { "type": "string" },
+        "blocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "phone", "phoneMasked", "phoneVerified", "phoneVerifiedMethod", "allowDirectEmployerContact", "age", "state", "district", "villageOrCity", "lat", "lng", "education", "experienceYears", "experienceSummary", "skills", "expectedSalaryInr", "wageType", "maxDistanceKm", "willingToRelocate", "photoBase64", "blocked", "createdAt", "updatedAt"]
+    },
+    "RojgarEmployer": {
+      "title": "RojgarEmployer",
+      "description": "Employer registration & identity KYC verification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "phoneMasked": { "type": "string" },
+        "phoneVerified": { "type": "boolean" },
+        "companyName": { "type": "string" },
+        "companyAddress": { "type": "string" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "workerCategoryNeeded": { "type": "string" },
+        "kycDocType": { "type": "string" },
+        "kycLast4": { "type": "string" },
+        "kycVerified": { "type": "boolean" },
+        "zeroFeePledge": { "type": "boolean" },
+        "blocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ownerName", "phone", "phoneMasked", "phoneVerified", "companyName", "companyAddress", "state", "district", "lat", "lng", "workerCategoryNeeded", "kycDocType", "kycLast4", "kycVerified", "zeroFeePledge", "blocked", "createdAt", "updatedAt"]
+    },
+    "RojgarJob": {
+      "title": "RojgarJob",
+      "description": "Verified job vacancy listing with Google Maps coordinates and anti-scam controls.",
+      "type": "object",
+      "properties": {
+        "employerUid": { "type": "string" },
+        "companyName": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "address": { "type": "string" },
+        "villageOrCity": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "postalCode": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "wageType": { "type": "string", "enum": ["DAILY", "MONTHLY"] },
+        "salaryInr": { "type": "integer" },
+        "openingsCount": { "type": "integer" },
+        "minAge": { "type": "integer" },
+        "maxAge": { "type": "integer" },
+        "educationRequired": { "type": "string" },
+        "skillsRequired": { "type": "array" },
+        "workingHours": { "type": "string" },
+        "leaveInfo": { "type": "string" },
+        "accommodationAndFood": { "type": "string" },
+        "startDateLabel": { "type": "string" },
+        "contactPhoneMasked": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "sharePhonePublicly": { "type": "boolean" },
+        "employerKycVerified": { "type": "boolean" },
+        "zeroFeePledge": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PENDING_APPROVAL", "APPROVED", "REJECTED", "REMOVED_FAKE", "CLOSED"] },
+        "adminNote": { "type": "string" },
+        "expiresAtMillis": { "type": "integer" },
+        "reportCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerUid", "companyName", "ownerName", "category", "title", "description", "address", "villageOrCity", "district", "state", "postalCode", "lat", "lng", "wageType", "salaryInr", "openingsCount", "minAge", "maxAge", "educationRequired", "skillsRequired", "workingHours", "leaveInfo", "accommodationAndFood", "startDateLabel", "contactPhoneMasked", "contactPhone", "sharePhonePublicly", "employerKycVerified", "zeroFeePledge", "status", "adminNote", "expiresAtMillis", "reportCount", "createdAt", "updatedAt"]
+    },
+    "RojgarApplication": {
+      "title": "RojgarApplication",
+      "description": "Job application linking seeker and employer with privacy-gated phone reveal.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "jobTitle": { "type": "string" },
+        "companyName": { "type": "string" },
+        "employerUid": { "type": "string" },
+        "applicantUid": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "applicantAge": { "type": "integer" },
+        "applicantDistrict": { "type": "string" },
+        "applicantState": { "type": "string" },
+        "applicantSkills": { "type": "array" },
+        "applicantEducation": { "type": "string" },
+        "applicantExperience": { "type": "string" },
+        "applicantPhoneMasked": { "type": "string" },
+        "applicantPhone": { "type": "string" },
+        "employerContactPhone": { "type": "string" },
+        "coverNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["APPLIED", "SHORTLISTED", "HIRED", "REJECTED", "WITHDRAWN"] },
+        "employerNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "jobTitle", "companyName", "employerUid", "applicantUid", "applicantName", "applicantAge", "applicantDistrict", "applicantState", "applicantSkills", "applicantEducation", "applicantExperience", "applicantPhoneMasked", "applicantPhone", "employerContactPhone", "coverNote", "status", "employerNote", "createdAt", "updatedAt"]
+    },
+    "RojgarLabourWorker": {
+      "title": "RojgarLabourWorker",
+      "description": "Online Labour Chowk worker daily availability card (phone masked publicly).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "category": { "type": "string" },
+        "dailyWageInr": { "type": "integer" },
+        "age": { "type": "integer" },
+        "experienceYears": { "type": "integer" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "villageOrCity": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "availableToday": { "type": "boolean" },
+        "phoneMasked": { "type": "string" },
+        "allowEmployerHireContact": { "type": "boolean" },
+        "photoBase64": { "type": "string" },
+        "blocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "category", "dailyWageInr", "age", "experienceYears", "state", "district", "villageOrCity", "lat", "lng", "availableToday", "phoneMasked", "allowEmployerHireContact", "photoBase64", "blocked", "createdAt", "updatedAt"]
+    },
+    "RojgarLabourHire": {
+      "title": "RojgarLabourHire",
+      "description": "Direct hire request and mutual notification between employer and Labour Chowk worker.",
+      "type": "object",
+      "properties": {
+        "workerUid": { "type": "string" },
+        "workerName": { "type": "string" },
+        "workerCategory": { "type": "string" },
+        "employerUid": { "type": "string" },
+        "employerName": { "type": "string" },
+        "workLocation": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "offeredDailyWageInr": { "type": "integer" },
+        "workDateLabel": { "type": "string" },
+        "workNotes": { "type": "string" },
+        "employerPhoneIfShared": { "type": "string" },
+        "workerPhoneIfAccepted": { "type": "string" },
+        "status": { "type": "string", "enum": ["REQUESTED", "ACCEPTED", "DECLINED", "COMPLETED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerUid", "workerName", "workerCategory", "employerUid", "employerName", "workLocation", "lat", "lng", "offeredDailyWageInr", "workDateLabel", "workNotes", "employerPhoneIfShared", "workerPhoneIfAccepted", "status", "createdAt", "updatedAt"]
+    },
+    "RojgarReport": {
+      "title": "RojgarReport",
+      "description": "Fake job or money-demand anti-scam report submitted by users for admin action.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["JOB", "EMPLOYER", "WORKER"] },
+        "targetId": { "type": "string" },
+        "targetTitle": { "type": "string" },
+        "reasonCategory": { "type": "string", "enum": ["MONEY_DEMAND", "FAKE_JOB", "WRONG_ADDRESS", "ABUSIVE_BEHAVIOR", "OTHER"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ACTION_TAKEN", "DISMISSED"] },
+        "adminResolutionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetType", "targetId", "targetTitle", "reasonCategory", "details", "status", "adminResolutionNote", "createdAt", "updatedAt"]
+    },
+    "RojgarCategory": {
+      "title": "RojgarCategory",
+      "description": "Dynamic bilingual job or labour chowk category managed by Admin.",
+      "type": "object",
+      "properties": {
+        "nameEn": { "type": "string" },
+        "nameHi": { "type": "string" },
+        "section": { "type": "string", "enum": ["JOB", "LABOUR"] },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameEn", "nameHi", "section", "active", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "RojgarSettings": {
+      "title": "RojgarSettings",
+      "description": "Remote feature toggles and scam-warning banners for Satish Rojgar.",
+      "type": "object",
+      "properties": {
+        "aiJobSearchEnabled": { "type": "boolean" },
+        "labourChowkEnabled": { "type": "boolean" },
+        "govtJobsInfoEnabled": { "type": "boolean" },
+        "employerPostingEnabled": { "type": "boolean" },
+        "scamAlertBannerEn": { "type": "string" },
+        "scamAlertBannerHi": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["aiJobSearchEnabled", "labourChowkEnabled", "govtJobsInfoEnabled", "employerPostingEnabled", "scamAlertBannerEn", "scamAlertBannerHi", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "User-owned billing and invoice records."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "User-owned customer bookings and tracking items."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "User-owned customer directory."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "User-owned business and personal notes."
+    },
+    "/users/{userId}/ai_chats/{chatId}": {
+      "schema": { "$ref": "#/entities/AiChatSession" },
+      "description": "User-owned persisted AI conversations."
+    },
+    "/platform_controls/{controlId}": {
+      "schema": { "$ref": "#/entities/PlatformControls" },
+      "description": "Global runtime emergency and business configuration ('global')."
+    },
+    "/app_remote_config/{configId}": {
+      "schema": { "$ref": "#/entities/RemoteAppConfig" },
+      "description": "Dynamic app branding, AI model, feature toggles, ads & update config ('satish_ai')."
+    },
+    "/app_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AppReport" },
+      "description": "Submitted crash logs, bug reports, and user feedback."
+    },
+    "/owner_security/{docId}": {
+      "schema": { "$ref": "#/entities/OwnerSecurityConfig" },
+      "description": "Verified-owner-only 2FA, Vault PIN, recovery code hashes, and trusted devices ('config')."
+    },
+    "/admin_roles/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRoleAssignment" },
+      "description": "RBAC role assignments managed solely by the verified owner."
+    },
+    "/admin_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AdminSession" },
+      "description": "Active and revoked Super Admin device sessions."
+    },
+    "/login_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/LoginAlert" },
+      "description": "Immutable security login and unauthorized attempt alerts."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail for sensitive Super Admin operations."
+    },
+    "/payment_ledger/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentLedgerEntry" },
+      "description": "Tamper-proof verified payment ledger with append-only dispute review."
+    },
+    "/service_areas/{areaId}": {
+      "schema": { "$ref": "#/entities/ServiceArea" },
+      "description": "Managed service areas across India."
+    },
+    "/user_suspensions/{subjectKey}": {
+      "schema": { "$ref": "#/entities/UserSuspension" },
+      "description": "Backend suspension and reactivation ledger."
+    },
+    "/platform_backups/{backupId}": {
+      "schema": { "$ref": "#/entities/PlatformBackup" },
+      "description": "Immutable database backup snapshots for safe recovery."
+    },
+    "/rojgar_seekers/{uid}": {
+      "schema": { "$ref": "#/entities/RojgarSeeker" },
+      "description": "Private job seeker profiles."
+    },
+    "/rojgar_employers/{uid}": {
+      "schema": { "$ref": "#/entities/RojgarEmployer" },
+      "description": "Employer registration and KYC verification records."
+    },
+    "/rojgar_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/RojgarJob" },
+      "description": "Approved & employer-owned job listings across India."
+    },
+    "/rojgar_applications/{appId}": {
+      "schema": { "$ref": "#/entities/RojgarApplication" },
+      "description": "Job applications with privacy-safe contact sharing."
+    },
+    "/rojgar_labour_workers/{uid}": {
+      "schema": { "$ref": "#/entities/RojgarLabourWorker" },
+      "description": "Online Labour Chowk worker daily availability profiles."
+    },
+    "/rojgar_labour_hires/{hireId}": {
+      "schema": { "$ref": "#/entities/RojgarLabourHire" },
+      "description": "Labour Chowk direct hire requests and mutual notifications."
+    },
+    "/rojgar_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/RojgarReport" },
+      "description": "Fake job and money-demand anti-scam complaints."
+    },
+    "/rojgar_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/RojgarCategory" },
+      "description": "Dynamic job and labour categories managed by Admin."
+    },
+    "/rojgar_settings/{configId}": {
+      "schema": { "$ref": "#/entities/RojgarSettings" },
+      "description": "Satish Rojgar feature flags and anti-scam banners ('config')."
+    }
+  }
+}
